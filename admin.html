@@ -549,14 +549,6 @@
         </button>
 
         <div id="authErrorMsg" style="display: none; background: #fee2e2; border: 1px solid #ef4444; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 15px; text-align: left;"></div>
-
-        <details style="text-align: left; font-size: 0.85rem; opacity: 0.85; margin-top: 10px; border-top: 1px dashed var(--gray-200); padding-top: 10px;">
-            <summary style="cursor: pointer; font-weight: 700; text-align: center;">Or unlock with admin passcode</summary>
-            <form id="adminLoginForm" onsubmit="handleUnlock(event)" style="margin-top: 12px;">
-                <input type="password" id="adminPasscode" placeholder="Enter admin passcode" style="text-align: center; font-size: 1rem; width: 100%; margin-bottom: 10px;" autocomplete="current-password">
-                <button type="submit" id="unlockBtn" class="btn btn-teal btn-sm" style="width: 100%;">Unlock with Passcode</button>
-            </form>
-        </details>
     </div>
 
     <!-- Main Dashboard -->
@@ -1066,8 +1058,7 @@
 
     <!-- Application Script -->
     <script>
-        // 1. Admin Authentication Logic (Google Sign-In + Passcode Fallback)
-        const ADMIN_PIN = "bagels805";
+        // 1. Admin Authentication Logic (Google Sign-In)
         let currentUserEmail = "dylanastrup@gmail.com";
         const ALLOWED_ADMIN_EMAILS = [
             "dylanastrup@gmail.com",
@@ -1123,19 +1114,9 @@
                     mainDashboard.style.display = "none";
                 }
             } else {
-                if (sessionStorage.getItem("bb_admin_auth") === "true") {
-                    authGate.style.display = "none";
-                    mainDashboard.style.display = "block";
-                    if (adminUserBadge) {
-                        adminUserBadge.textContent = "Passcode Session";
-                        adminUserBadge.style.display = "inline-block";
-                    }
-                    initFirebase();
-                } else {
-                    authGate.style.display = "block";
-                    mainDashboard.style.display = "none";
-                    if (adminUserBadge) adminUserBadge.style.display = "none";
-                }
+                authGate.style.display = "block";
+                mainDashboard.style.display = "none";
+                if (adminUserBadge) adminUserBadge.style.display = "none";
             }
         });
 
@@ -1153,25 +1134,7 @@
             }
         }
 
-        function handleUnlock(e) {
-            if (e) e.preventDefault();
-            const entered = document.getElementById("adminPasscode").value.trim();
-            if (entered === ADMIN_PIN) {
-                sessionStorage.setItem("bb_admin_auth", "true");
-                authGate.style.display = "none";
-                mainDashboard.style.display = "block";
-                if (adminUserBadge) {
-                    adminUserBadge.textContent = "Passcode Session";
-                    adminUserBadge.style.display = "inline-block";
-                }
-                initFirebase();
-            } else {
-                alert("Incorrect admin passcode. Please enter: bagels805");
-            }
-        }
-
         async function handleLogout() {
-            sessionStorage.removeItem("bb_admin_auth");
             try {
                 await auth.signOut();
             } catch (_) {}
