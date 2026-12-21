@@ -948,7 +948,7 @@
             {
                 id: "faq_spreads",
                 question: "🧈 Do you offer cream cheese or spreads?",
-                answer: "For our pop-ups, our baker focuses 100% on hand-rolling, kettle boiling, and baking the freshest craft bagels possible! We currently sell exclusively whole dozens and half dozens. We encourage you to bring your favorite schmears, butter, or beach picnic spreads."
+                answer: "For our pop-ups, our baker focuses 100% on hand-rolling, kettle boiling, and baking the freshest craft bagels possible! We offer single bagels, half dozens, and full dozens. We encourage you to bring your favorite schmears, butter, or beach picnic spreads."
             }
         ];
 
@@ -1397,8 +1397,13 @@
                         }
                     });
 
-                    // Sanitize cart against live inventory in case stock decreased
+                    // Sanitize cart against live inventory in case stock decreased or singles were disabled
                     flavors.forEach(fl => {
+                        const singlesEnabled = Boolean(fl.allowSingle && Number(fl.priceSingle) > 0);
+                        if (!singlesEnabled && (cart[`${fl.id}::single`] || 0) > 0) {
+                            delete cart[`${fl.id}::single`];
+                            cartModified = true;
+                        }
                         const remaining = Math.max(0, (fl.totalInventory || 0) - (fl.soldCount || 0) - (fl.reservedCount || 0));
                         let currentBagelsInCart = getBagelsInCartForFlavor(fl.id);
                         while (currentBagelsInCart > remaining && (cart[`${fl.id}::dozen`] || 0) > 0) {
@@ -1410,6 +1415,12 @@
                         while (currentBagelsInCart > remaining && (cart[`${fl.id}::half`] || 0) > 0) {
                             cart[`${fl.id}::half`]--;
                             if (cart[`${fl.id}::half`] === 0) delete cart[`${fl.id}::half`];
+                            currentBagelsInCart = getBagelsInCartForFlavor(fl.id);
+                            cartModified = true;
+                        }
+                        while (currentBagelsInCart > remaining && (cart[`${fl.id}::single`] || 0) > 0) {
+                            cart[`${fl.id}::single`]--;
+                            if (cart[`${fl.id}::single`] === 0) delete cart[`${fl.id}::single`];
                             currentBagelsInCart = getBagelsInCartForFlavor(fl.id);
                             cartModified = true;
                         }
@@ -1436,13 +1447,17 @@
                 const reserved = fl.reservedCount || 0;
                 const total = fl.totalInventory || 0;
                 const remaining = Math.max(0, total - sold - reserved);
-                const isSoldOut = remaining < 6;
+                const singlesEnabled = Boolean(fl.allowSingle && Number(fl.priceSingle) > 0);
+                const minUnits = singlesEnabled ? 1 : 6;
+                const isSoldOut = remaining < minUnits;
 
                 // Bundle Prices
+                const priceSingle = Number(fl.priceSingle) > 0 ? Number(fl.priceSingle) : 3.50;
                 const priceHalf = fl.priceHalf != null ? fl.priceHalf : (fl.price ? fl.price * 6 : 18.00);
                 const priceFull = fl.priceFull != null ? fl.priceFull : (fl.price ? fl.price * 12 : 28.00);
 
                 // Cart counts
+                const qtySingle = cart[`${fl.id}::single`] || 0;
                 const qtyHalf = cart[`${fl.id}::half`] || 0;
                 const qtyDozen = cart[`${fl.id}::dozen`] || 0;
 
@@ -1457,6 +1472,21 @@
                     stockBadgeHtml = `<span class="stock-badge stock-low">Only ${remaining} Left!</span>`;
                 }
 
+                const singleRowHtml = singlesEnabled ? `
+                        <!-- Single Bagel -->
+                        <div class="bundle-row">
+                            <div>
+                                <div style="font-weight: 800; font-size: 0.95rem; color: var(--teal-dark);">Single (1)</div>
+                                <div style="font-size: 0.9rem; font-weight: 700; color: var(--teal);">$${priceSingle.toFixed(2)}</div>
+                            </div>
+                            <div class="qty-stepper">
+                                <button class="qty-btn" onclick="updateBundleQty('${fl.id}', 'single', -1)" ${qtySingle === 0 ? 'disabled' : ''}>-</button>
+                                <span class="qty-number" id="qty-${fl.id}-single">${qtySingle}</span>
+                                <button class="qty-btn" onclick="updateBundleQty('${fl.id}', 'single', 1)" ${availableForCart < 1 ? 'disabled' : ''}>+</button>
+                            </div>
+                        </div>
+                ` : '';
+
                 const card = document.createElement("div");
                 card.className = `flavor-card ${isSoldOut ? 'sold-out' : ''}`;
                 card.innerHTML = `
@@ -1469,6 +1499,7 @@
                     </div>
 
                     <div class="bundle-options-col">
+                        ${singleRowHtml}
                         <!-- Half Dozen Bundle -->
                         <div class="bundle-row">
                             <div>
@@ -1505,6 +1536,10 @@
         window.updateBundleQty = function(flavorId, bundle, delta) {
             const fl = flavors.find(f => f.id === flavorId);
             if (!fl) return;
+
+            if (bundle === "single" && delta > 0 && !(fl.allowSingle && Number(fl.priceSingle) > 0)) {
+                return;
+            }
 
             const remaining = Math.max(0, (fl.totalInventory || 0) - (fl.soldCount || 0) - (fl.reservedCount || 0));
             const bagelsPerBundle = bundle === "half" ? 6 : (bundle === "dozen" ? 12 : 1);
@@ -1552,7 +1587,7 @@
                     } else if (bundle === "dozen") {
                         unitPrice = fl.priceFull != null ? fl.priceFull : (fl.price ? fl.price * 12 : 28.00);
                     } else {
-                        unitPrice = fl.price || 3.50;
+                        unitPrice = Number(fl.priceSingle) > 0 ? Number(fl.priceSingle) : 3.50;
                     }
                 } else {
                     // Fallback bundle price if flavors array is still loading from Firestore
@@ -1611,8 +1646,8 @@
                         unitPrice = fl.priceFull != null ? fl.priceFull : (fl.price ? fl.price * 12 : 28.00);
                         bundleTitle = "Full Dozen • 12 Bagels";
                     } else {
-                        unitPrice = fl.price || 3.50;
-                        bundleTitle = "Single";
+                        unitPrice = Number(fl.priceSingle) > 0 ? Number(fl.priceSingle) : 3.50;
+                        bundleTitle = "Single • 1 Bagel";
                     }
                     const subtotal = qty * unitPrice;
                     total += subtotal;

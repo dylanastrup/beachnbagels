@@ -255,12 +255,25 @@ exports.createCheckoutSession = onRequest({ cors: true, secrets: [stripeSecretKe
     // and reserve bagels (reservedCount) before creating the Stripe checkout session.
     const dropRef = db.collection("drops").doc(dropId);
 
-    // Aggregate total bagel units requested per flavorId
+    // Aggregate total bagel units requested per flavorId and validate bundles/quantities
     const flavorBagelRequests = {};
+    const singleRequestedFlavors = new Set();
+    const validBundles = new Set(["single", "half", "dozen"]);
     for (const item of items) {
       const bundle = item.bundle || "dozen";
+      if (!validBundles.has(bundle)) {
+        return res.status(400).json({ error: `Invalid pack type: ${bundle}` });
+      }
+      const qty = parseInt(item.quantity, 10);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        return res.status(400).json({ error: "Item quantities must be positive whole numbers." });
+      }
+      item.quantity = qty;
       const bagelsPerBundle = bundle === "half" ? 6 : (bundle === "dozen" ? 12 : 1);
-      const totalBagels = (item.quantity || 1) * bagelsPerBundle;
+      if (bundle === "single") {
+        singleRequestedFlavors.add(item.flavorId);
+      }
+      const totalBagels = qty * bagelsPerBundle;
       flavorBagelRequests[item.flavorId] = (flavorBagelRequests[item.flavorId] || 0) + totalBagels;
     }
 
@@ -297,6 +310,12 @@ exports.createCheckoutSession = onRequest({ cors: true, secrets: [stripeSecretKe
           }
           const fData = flavorDoc.data();
           flavorDataMap[flavorId] = { ref: flavorRef, data: fData };
+
+          if (singleRequestedFlavors.has(flavorId)) {
+            if (!fData.allowSingle || !(Number(fData.priceSingle) > 0)) {
+              throw new Error(`Single bagels are not currently enabled for ${fData.name || "this flavor"}.`);
+            }
+          }
 
           const available = (fData.totalInventory || 0) - (fData.soldCount || 0) - (fData.reservedCount || 0);
           const requested = flavorBagelRequests[flavorId];
@@ -343,8 +362,8 @@ exports.createCheckoutSession = onRequest({ cors: true, secrets: [stripeSecretKe
         bundleLabel = "Full Dozen (12 Bagels)";
         bagelsPerUnit = 12;
       } else {
-        unitPrice = flavor.price || 3.50;
-        bundleLabel = "Single";
+        unitPrice = Number(flavor.priceSingle) > 0 ? Number(flavor.priceSingle) : 3.50;
+        bundleLabel = "Single (1 Bagel)";
         bagelsPerUnit = 1;
       }
 
@@ -556,7 +575,7 @@ async function fulfillOrderSession(sessionId, providedSession = null) {
             flavorId: meta.flavorId,
             flavorName: li.description || (prod && prod.name) || "Bagels",
             bundle: bundle,
-            bundleLabel: bundle === "half" ? "Half Dozen (6 Bagels)" : (bundle === "dozen" ? "Full Dozen (12 Bagels)" : "Single"),
+            bundleLabel: bundle === "half" ? "Half Dozen (6 Bagels)" : (bundle === "dozen" ? "Full Dozen (12 Bagels)" : "Single (1 Bagel)"),
             quantity: li.quantity,
             bagelUnits: bagelsPerUnit * li.quantity,
             unitPrice: (li.price && li.price.unit_amount) ? li.price.unit_amount / 100 : 0,
@@ -617,8 +636,9 @@ async function fulfillOrderSession(sessionId, providedSession = null) {
           });
         }
 
-        // A flavor is available for ordering if at least 6 bagels (minimum half-dozen bundle) remain
-        if (remaining >= 6) {
+        // A flavor is available for ordering if at least its smallest enabled pack size remains
+        const minUnits = (data.allowSingle && Number(data.priceSingle) > 0) ? 1 : 6;
+        if (remaining >= minUnits) {
           anyFlavorAvailable = true;
         }
       });
@@ -631,7 +651,7 @@ async function fulfillOrderSession(sessionId, providedSession = null) {
         });
       }
 
-      // ONLY mark the drop as sold_out if literally ZERO flavors have at least 6 bagels available
+      // ONLY mark the drop as sold_out if literally ZERO flavors have their minimum pack size available
       if (!anyFlavorAvailable && allFlavorsSnap.size > 0) {
         transaction.update(dropRef, { status: "sold_out" });
       }

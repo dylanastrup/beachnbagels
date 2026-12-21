@@ -620,7 +620,7 @@
                     <div class="card-header">
                         <div>
                             <h2 class="card-title">Drop Flavors & Inventory Caps</h2>
-                            <p style="font-size: 0.85rem; opacity: 0.8;">Sold strictly in Half Dozen (6) and Full Dozen (12) bundles.</p>
+                            <p style="font-size: 0.85rem; opacity: 0.8;">Sold in Single, Half Dozen (6), and Full Dozen (12) packs.</p>
                         </div>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                             <button class="btn btn-gold btn-sm" onclick="seedDefaultFlavors()">✨ Load Default 4 Flavors</button>
@@ -858,20 +858,31 @@
                     <input type="text" id="modalFlavorName" placeholder="e.g. Rosemary Sea Salt, Cinnamon Raisin" required style="width: 100%;">
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                <div style="margin-bottom: 12px; background: var(--teal-light); padding: 10px 12px; border-radius: 10px;">
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer;">
+                        <input type="checkbox" id="modalFlavorAllowSingle" checked onchange="toggleSinglePriceInput()" style="width: auto; cursor: pointer;">
+                        Allow Single Bagel Sales (1 bagel)
+                    </label>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+                    <div id="modalSinglePriceGroup">
+                        <label style="display: block; font-weight: 700; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 5px;">Single ($)</label>
+                        <input type="number" step="0.25" min="0" id="modalFlavorPriceSingle" placeholder="4.00" required style="width: 100%;">
+                    </div>
                     <div>
-                        <label style="display: block; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 5px;">Half Dozen Price ($)</label>
+                        <label style="display: block; font-weight: 700; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 5px;">Half Dozen ($)</label>
                         <input type="number" step="0.50" min="0" id="modalFlavorPriceHalf" placeholder="18.00" required style="width: 100%;">
                     </div>
                     <div>
-                        <label style="display: block; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 5px;">Full Dozen Price ($)</label>
+                        <label style="display: block; font-weight: 700; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 5px;">Full Dozen ($)</label>
                         <input type="number" step="0.50" min="0" id="modalFlavorPriceFull" placeholder="28.00" required style="width: 100%;">
                     </div>
                 </div>
 
                 <div style="margin-bottom: 14px;">
                     <label style="display: block; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 5px;">Total Bagels to Bake (Inventory Cap)</label>
-                    <input type="number" step="6" min="0" id="modalFlavorTotal" placeholder="48" required style="width: 100%;">
+                    <input type="number" step="1" min="0" id="modalFlavorTotal" placeholder="48" required style="width: 100%;">
                     <p style="font-size: 0.75rem; opacity: 0.7; margin-top: 4px;">Enter total individual bagels. e.g. 48 bagels = 4 dozen (or 8 half dozens).</p>
                 </div>
 
@@ -951,7 +962,7 @@
                 <div id="starterFlavorsOption" style="margin-bottom: 20px; background: var(--teal-light); padding: 12px; border-radius: 10px;">
                     <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer;">
                         <input type="checkbox" id="modalIncludeStarters" checked style="width: auto;">
-                        Include 4 default flavors (Plain $15/$25, Everything $18/$28, Sesame $18/$28, Poppy $18/$28)
+                        Include 4 default flavors (Plain $3.50/$15/$25, Everything/Sesame/Poppy $4/$18/$28)
                     </label>
                 </div>
 
@@ -1508,6 +1519,8 @@
         const defaultStarterFlavors = [
             {
                 name: "Plain",
+                allowSingle: true,
+                priceSingle: 3.50,
                 priceHalf: 15.00,
                 priceFull: 25.00,
                 price: 25.00,
@@ -1517,6 +1530,8 @@
             },
             {
                 name: "Everything",
+                allowSingle: true,
+                priceSingle: 4.00,
                 priceHalf: 18.00,
                 priceFull: 28.00,
                 price: 28.00,
@@ -1526,6 +1541,8 @@
             },
             {
                 name: "Sesame",
+                allowSingle: true,
+                priceSingle: 4.00,
                 priceHalf: 18.00,
                 priceFull: 28.00,
                 price: 28.00,
@@ -1535,6 +1552,8 @@
             },
             {
                 name: "Poppy",
+                allowSingle: true,
+                priceSingle: 4.00,
                 priceHalf: 18.00,
                 priceFull: 28.00,
                 price: 28.00,
@@ -1546,7 +1565,7 @@
 
         window.seedDefaultFlavors = async function() {
             if (!currentDropId) return alert("Please select or create a drop first.");
-            const confirmed = confirm("Load the 4 default flavors for this drop?\\n\\n• Plain ($15 half / $25 dozen)\\n• Everything ($18 half / $28 dozen)\\n• Sesame ($18 half / $28 dozen)\\n• Poppy ($18 half / $28 dozen)\\n\\nThis will add or update these 4 flavors on your currently selected drop.");
+            const confirmed = confirm("Load the 4 default flavors for this drop?\\n\\n• Plain ($3.50 single / $15 half / $25 dozen)\\n• Everything ($4.00 single / $18 half / $28 dozen)\\n• Sesame ($4.00 single / $18 half / $28 dozen)\\n• Poppy ($4.00 single / $18 half / $28 dozen)\\n\\nThis will add or update these 4 flavors on your currently selected drop.");
             if (!confirmed) return;
 
             for (const fl of defaultStarterFlavors) {
@@ -1558,6 +1577,8 @@
                     });
                 } else {
                     await db.collection("drops").doc(currentDropId).collection("flavors").doc(existing.id).update({
+                        allowSingle: fl.allowSingle,
+                        priceSingle: fl.priceSingle,
                         priceHalf: fl.priceHalf,
                         priceFull: fl.priceFull,
                         price: fl.priceFull,
@@ -1605,11 +1626,17 @@
                 const reserved = fl.reservedCount || 0;
                 const total = fl.totalInventory || 0;
                 const remaining = Math.max(0, total - sold - reserved);
-                const isSoldOut = remaining < 6;
+                const singlesEnabled = Boolean(fl.allowSingle && Number(fl.priceSingle) > 0);
+                const minUnits = singlesEnabled ? 1 : 6;
+                const isSoldOut = remaining < minUnits;
                 const escapedName = (fl.name || "").replace(/'/g, "\\'");
 
+                const singlePriceLine = singlesEnabled
+                    ? `<div><strong>$${Number(fl.priceSingle).toFixed(2)}</strong> <span style="font-size:0.8rem; opacity:0.8;">(Single)</span></div>`
+                    : `<div style="font-size:0.78rem; opacity:0.55;">Singles Off</div>`;
+
                 const priceDisplay = (fl.priceHalf != null && fl.priceFull != null)
-                    ? `<div><strong>$${fl.priceHalf.toFixed(2)}</strong> <span style="font-size:0.8rem; opacity:0.8;">(Half)</span></div><div><strong>$${fl.priceFull.toFixed(2)}</strong> <span style="font-size:0.8rem; opacity:0.8;">(Dozen)</span></div>`
+                    ? `${singlePriceLine}<div><strong>$${fl.priceHalf.toFixed(2)}</strong> <span style="font-size:0.8rem; opacity:0.8;">(Half)</span></div><div><strong>$${fl.priceFull.toFixed(2)}</strong> <span style="font-size:0.8rem; opacity:0.8;">(Dozen)</span></div>`
                     : `<strong>$${(fl.price || 0).toFixed(2)}</strong>`;
 
                 return `
@@ -1650,11 +1677,26 @@
             });
         };
 
+        window.toggleSinglePriceInput = function() {
+            const allowSingle = document.getElementById("modalFlavorAllowSingle").checked;
+            const singleInput = document.getElementById("modalFlavorPriceSingle");
+            const singleGroup = document.getElementById("modalSinglePriceGroup");
+            if (singleInput) {
+                singleInput.disabled = !allowSingle;
+                singleInput.required = allowSingle;
+            }
+            if (singleGroup) {
+                singleGroup.style.opacity = allowSingle ? "1" : "0.45";
+            }
+        };
+
         window.openAddFlavorModal = function() {
             if (!currentDropId) return alert("Please create an active drop first.");
             document.getElementById("flavorModalTitle").textContent = "Add New Flavor";
             document.getElementById("modalFlavorId").value = "";
             document.getElementById("modalFlavorName").value = "";
+            document.getElementById("modalFlavorAllowSingle").checked = true;
+            document.getElementById("modalFlavorPriceSingle").value = "4.00";
             document.getElementById("modalFlavorPriceHalf").value = "18.00";
             document.getElementById("modalFlavorPriceFull").value = "28.00";
             document.getElementById("modalFlavorTotal").value = "36";
@@ -1662,6 +1704,7 @@
             document.getElementById("modalSoldCountGroup").style.display = "none";
             document.getElementById("modalFlavorSold").value = "0";
             document.getElementById("btnSaveFlavor").textContent = "Add Flavor";
+            toggleSinglePriceInput();
             document.getElementById("flavorModal").style.display = "flex";
             document.getElementById("modalFlavorName").focus();
         };
@@ -1672,6 +1715,10 @@
             document.getElementById("flavorModalTitle").textContent = "Edit Flavor: " + fl.name;
             document.getElementById("modalFlavorId").value = fl.id;
             document.getElementById("modalFlavorName").value = fl.name || "";
+            const allowSingle = Boolean(fl.allowSingle);
+            document.getElementById("modalFlavorAllowSingle").checked = allowSingle;
+            const defaultSingle = (fl.name || "").toLowerCase() === "plain" ? 3.50 : 4.00;
+            document.getElementById("modalFlavorPriceSingle").value = fl.priceSingle != null ? fl.priceSingle : defaultSingle;
             document.getElementById("modalFlavorPriceHalf").value = fl.priceHalf != null ? fl.priceHalf : (fl.price ? fl.price * 6 : 18.00);
             document.getElementById("modalFlavorPriceFull").value = fl.priceFull != null ? fl.priceFull : (fl.price ? fl.price * 12 : 28.00);
             document.getElementById("modalFlavorTotal").value = fl.totalInventory || 0;
@@ -1679,6 +1726,7 @@
             document.getElementById("modalSoldCountGroup").style.display = "block";
             document.getElementById("modalFlavorSold").value = fl.soldCount || 0;
             document.getElementById("btnSaveFlavor").textContent = "Update Flavor";
+            toggleSinglePriceInput();
             document.getElementById("flavorModal").style.display = "flex";
         };
 
@@ -1692,11 +1740,17 @@
 
             const flavorId = document.getElementById("modalFlavorId").value;
             const name = document.getElementById("modalFlavorName").value.trim();
+            const allowSingle = document.getElementById("modalFlavorAllowSingle").checked;
+            const priceSingle = parseFloat(document.getElementById("modalFlavorPriceSingle").value) || 0;
             const priceHalf = parseFloat(document.getElementById("modalFlavorPriceHalf").value) || 0;
             const priceFull = parseFloat(document.getElementById("modalFlavorPriceFull").value) || 0;
             const totalInventory = parseInt(document.getElementById("modalFlavorTotal").value, 10) || 0;
             const description = document.getElementById("modalFlavorDesc").value.trim();
             const soldCount = parseInt(document.getElementById("modalFlavorSold").value, 10) || 0;
+
+            if (allowSingle && priceSingle <= 0) {
+                return alert("Please enter a Single bagel price greater than $0.00 (or uncheck Allow Single Bagel Sales).");
+            }
 
             const btn = document.getElementById("btnSaveFlavor");
             btn.disabled = true;
@@ -1705,6 +1759,8 @@
             try {
                 const payload = {
                     name,
+                    allowSingle,
+                    priceSingle,
                     priceHalf,
                     priceFull,
                     price: priceFull,
@@ -1889,7 +1945,7 @@
             tbody.innerHTML = orders.map(order => {
                 const isPickedUp = order.pickupStatus === "picked_up";
                 const itemsSummary = (order.items || []).map(i => {
-                    const label = i.bundleLabel || (i.bundle === "half" ? "Half Dozen" : (i.bundle === "dozen" ? "Full Dozen" : ""));
+                    const label = i.bundleLabel || (i.bundle === "half" ? "Half Dozen" : (i.bundle === "dozen" ? "Full Dozen" : (i.bundle === "single" ? "Single" : "")));
                     return `${i.quantity}x ${i.flavorName || i.name}${label ? ` (${label})` : ''}`;
                 }).join(", ");
                 const orderDrop = allDrops.find(d => d.id === order.dropId);
@@ -2053,7 +2109,7 @@
             const printArea = document.getElementById("packingSlipsPrintArea");
             printArea.innerHTML = scopedOrders.map((order, idx) => {
                 const itemsList = (order.items || []).map(item => {
-                    const bundleLabel = item.bundleLabel || (item.bundle === "half" ? "Half Dozen" : (item.bundle === "dozen" ? "Full Dozen" : ""));
+                    const bundleLabel = item.bundleLabel || (item.bundle === "half" ? "Half Dozen" : (item.bundle === "dozen" ? "Full Dozen" : (item.bundle === "single" ? "Single" : "")));
                     return `
                         <div style="margin: 4px 0; font-size: 1rem; font-weight: 600;">
                             <span style="font-size: 1.15rem; font-family: monospace; margin-right: 6px;">[ &nbsp; ]</span>
@@ -2358,7 +2414,7 @@
                         )
                     );
                     totalUnits += units;
-                    const bundleLabel = item.bundleLabel || (item.bundle === "half" ? "Half Dozen (6)" : (item.bundle === "dozen" ? "Full Dozen (12)" : ""));
+                    const bundleLabel = item.bundleLabel || (item.bundle === "half" ? "Half Dozen (6)" : (item.bundle === "dozen" ? "Full Dozen (12)" : (item.bundle === "single" ? "Single (1)" : "")));
                     return `
                         <div class="quick-item-badge">
                             <div>
@@ -2673,7 +2729,7 @@
             {
                 id: "faq_spreads",
                 question: "🧈 Do you offer cream cheese or spreads?",
-                answer: "For our pop-ups, our baker focuses 100% on hand-rolling, kettle boiling, and baking the freshest craft bagels possible! We currently sell exclusively whole dozens and half dozens. We encourage you to bring your favorite schmears, butter, or beach picnic spreads."
+                answer: "For our pop-ups, our baker focuses 100% on hand-rolling, kettle boiling, and baking the freshest craft bagels possible! We offer single bagels, half dozens, and full dozens. We encourage you to bring your favorite schmears, butter, or beach picnic spreads."
             }
         ];
 
