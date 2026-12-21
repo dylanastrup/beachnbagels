@@ -326,6 +326,31 @@ exports.createCheckoutSession = onRequest({ cors: true, secrets: [stripeSecretKe
           }
         }
 
+        // Enforce drop minimum order amount server-side before reserving inventory
+        const minOrderAmount = dropData.minOrderAmount != null ? Number(dropData.minOrderAmount) : 10.00;
+        if (minOrderAmount > 0) {
+          let calculatedTotal = 0;
+          for (const item of items) {
+            const fData = (flavorDataMap[item.flavorId] && flavorDataMap[item.flavorId].data) || {};
+            const bundle = item.bundle || "dozen";
+            let unitPrice = 0;
+            if (bundle === "half") {
+              unitPrice = fData.priceHalf != null ? fData.priceHalf : (fData.price ? fData.price * 6 : 18.00);
+            } else if (bundle === "dozen") {
+              unitPrice = fData.priceFull != null ? fData.priceFull : (fData.price ? fData.price * 12 : 28.00);
+            } else {
+              unitPrice = Number(fData.priceSingle) > 0 ? Number(fData.priceSingle) : 3.50;
+            }
+            calculatedTotal += unitPrice * item.quantity;
+          }
+          if (calculatedTotal + 0.001 < minOrderAmount) {
+            const remainingNeeded = (minOrderAmount - calculatedTotal).toFixed(2);
+            throw new Error(
+              `Minimum preorder is $${minOrderAmount.toFixed(2)}. Please add $${remainingNeeded} more to check out.`
+            );
+          }
+        }
+
         // Execute ALL WRITES after all reads
         for (const flavorId of Object.keys(flavorBagelRequests)) {
           const { ref, data } = flavorDataMap[flavorId];

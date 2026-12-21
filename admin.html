@@ -959,6 +959,12 @@
                     </div>
                 </div>
 
+                <div style="margin-bottom: 14px;">
+                    <label style="display: block; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 5px;">Minimum Order Amount ($)</label>
+                    <input type="number" step="0.50" min="0" id="modalDropMinOrder" placeholder="10.00" value="10.00" style="width: 100%;">
+                    <div style="font-size: 0.78rem; opacity: 0.75; margin-top: 3px;">Default is $10.00 to cushion Stripe's per-order fee on single bagels. Set to 0 for no minimum.</div>
+                </div>
+
                 <div id="starterFlavorsOption" style="margin-bottom: 20px; background: var(--teal-light); padding: 12px; border-radius: 10px;">
                     <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer;">
                         <input type="checkbox" id="modalIncludeStarters" checked style="width: auto;">
@@ -1328,6 +1334,7 @@
                         <p style="margin:4px 0;">📍 <strong>Pickup:</strong> ${drop.pickupLocation || "Announced Location"}</p>
                         <p style="margin:4px 0;">⏰ <strong>Window:</strong> ${drop.pickupWindow || "Saturday, 8:00 AM - 11:00 AM"}</p>
                         <p style="margin:4px 0;">⏳ <strong>Preorder Cutoff:</strong> ${cutoff}</p>
+                        <p style="margin:4px 0;">💵 <strong>Minimum Order:</strong> ${(drop.minOrderAmount != null ? Number(drop.minOrderAmount) : 10) > 0 ? `$${(drop.minOrderAmount != null ? Number(drop.minOrderAmount) : 10).toFixed(2)}` : "None"}</p>
                         ${drop.description ? `<p style="margin:8px 0 4px 0; font-size:0.9rem; background:var(--teal-light); padding:8px 12px; border-radius:8px; line-height:1.4; white-space:pre-line;">📝 <strong>Story / Pickup Notes:</strong> ${drop.description}</p>` : ''}
                     </div>
                     <div>
@@ -1406,6 +1413,7 @@
             document.getElementById("modalDropCutoff").value = localISOTime;
 
             document.getElementById("modalDropStatus").value = "active";
+            document.getElementById("modalDropMinOrder").value = "10.00";
             document.getElementById("starterFlavorsOption").style.display = "block";
             document.getElementById("modalIncludeStarters").checked = true;
             document.getElementById("btnSaveDrop").textContent = "Create Drop";
@@ -1435,6 +1443,7 @@
             }
 
             document.getElementById("modalDropStatus").value = drop.status || "active";
+            document.getElementById("modalDropMinOrder").value = drop.minOrderAmount != null ? Number(drop.minOrderAmount).toFixed(2) : "10.00";
             document.getElementById("starterFlavorsOption").style.display = "none";
             document.getElementById("btnSaveDrop").textContent = "Update Drop";
             document.getElementById("dropModal").style.display = "flex";
@@ -1455,6 +1464,8 @@
             const confirmationNotes = document.getElementById("modalDropConfirmationNotes").value.trim();
             const cutoffRaw = document.getElementById("modalDropCutoff").value;
             const status = document.getElementById("modalDropStatus").value;
+            const minOrderRaw = document.getElementById("modalDropMinOrder").value;
+            const minOrderAmount = minOrderRaw === "" ? 0 : Math.max(0, parseFloat(minOrderRaw) || 0);
             const includeStarters = document.getElementById("modalIncludeStarters").checked;
 
             const cutoffDate = cutoffRaw ? new Date(cutoffRaw) : null;
@@ -1480,6 +1491,7 @@
                         description,
                         confirmationNotes,
                         cutoffAt: cutoffDate,
+                        minOrderAmount,
                         status
                     });
                 } else {
@@ -1490,6 +1502,7 @@
                         description,
                         confirmationNotes,
                         cutoffAt: cutoffDate,
+                        minOrderAmount,
                         status,
                         createdAt: firebase.firestore.FieldValue.serverTimestamp()
                     });

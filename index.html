@@ -735,7 +735,10 @@
         <div id="preorderSection">
             <div class="section-header">
                 <h2 class="section-title">Preorder Your Bagels</h2>
-                <p style="font-size: 0.95rem; margin-bottom: 15px;">Hand-crafted in limited batches. Secure yours before we sell out!</p>
+                <p style="font-size: 0.95rem; margin-bottom: 8px;">Hand-crafted in limited batches. Secure yours before we sell out!</p>
+                <div id="minOrderNote" style="display: none; font-size: 0.85rem; font-weight: 700; color: var(--teal); background: var(--teal-light); border: 1.5px solid var(--teal); border-radius: 20px; padding: 4px 14px; margin: 0 auto 14px auto; width: fit-content;">
+                    🥯 $10 minimum preorder
+                </div>
             </div>
 
             <!-- Canceled Checkout Notice Banner -->
@@ -1564,7 +1567,29 @@
             renderFlavors(flavors);
         };
 
+        function getMinOrderAmount() {
+            if (currentDrop && currentDrop.minOrderAmount != null) {
+                return Math.max(0, Number(currentDrop.minOrderAmount) || 0);
+            }
+            return 10.00;
+        }
+
+        function formatMinDollar(amount) {
+            return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+        }
+
         function updateCartUI() {
+            const minOrderAmount = getMinOrderAmount();
+            const minOrderNote = document.getElementById("minOrderNote");
+            if (minOrderNote) {
+                if (minOrderAmount > 0) {
+                    minOrderNote.textContent = `🥯 ${formatMinDollar(minOrderAmount)} minimum preorder`;
+                    minOrderNote.style.display = "inline-block";
+                } else {
+                    minOrderNote.style.display = "none";
+                }
+            }
+
             if (!isDropActive()) {
                 cartBar.style.display = "none";
                 return;
@@ -1604,6 +1629,18 @@
                 cartCountLabel.textContent = totalBagels === 1 ? "Bagel" : "Bagels";
             }
             cartTotal.textContent = totalPrice.toFixed(2);
+
+            const checkoutBtn = document.getElementById("btnOpenCheckout");
+            if (checkoutBtn) {
+                if (minOrderAmount > 0 && totalPrice + 0.001 < minOrderAmount) {
+                    const remainingNeeded = (minOrderAmount - totalPrice).toFixed(2);
+                    checkoutBtn.disabled = true;
+                    checkoutBtn.textContent = `Add $${remainingNeeded} (${formatMinDollar(minOrderAmount)} min)`;
+                } else {
+                    checkoutBtn.disabled = false;
+                    checkoutBtn.textContent = "Review & Preorder →";
+                }
+            }
 
             if (totalBagels > 0 && isDropActive()) {
                 cartBar.style.display = "flex";
@@ -1659,6 +1696,13 @@
                     `;
                 }
             });
+
+            const minOrderAmount = getMinOrderAmount();
+            if (minOrderAmount > 0 && total + 0.001 < minOrderAmount) {
+                const remainingNeeded = (minOrderAmount - total).toFixed(2);
+                alert(`Minimum preorder is $${minOrderAmount.toFixed(2)}. Please add $${remainingNeeded} more to check out.`);
+                return;
+            }
 
             modalOrderSummary.innerHTML = summaryHtml;
             modalTotal.textContent = total.toFixed(2);
