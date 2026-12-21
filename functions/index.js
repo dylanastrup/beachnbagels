@@ -989,62 +989,99 @@ exports.releaseCheckoutHold = onRequest({ cors: true, secrets: [stripeSecretKey]
 });
 
 /**
- * Endpoint to add an email to the waitlist and instantly alert the baker.
+ * Endpoint to add a subscriber to the waitlist and instantly alert the baker.
  */
 exports.submitWaitlist = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed" });
   }
 
-  const { email, source } = req.body || {};
+  const { firstName, lastName, email, source } = req.body || {};
+  const cleanedFirstName = (firstName || "").trim();
+  const cleanedLastName = (lastName || "").trim();
   const cleanedEmail = (email || "").trim().toLowerCase();
+
+  if (!cleanedFirstName || !cleanedLastName) {
+    return res.status(400).json({ error: "Please provide both your first and last name." });
+  }
 
   if (!cleanedEmail || !cleanedEmail.includes("@")) {
     return res.status(400).json({ error: "Please provide a valid email address." });
   }
 
+  const fullName = `${cleanedFirstName} ${cleanedLastName}`;
+  const safeHtml = (str) => String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
   try {
-    const docRef = await db.collection("waitlist").add({
-      email: cleanedEmail,
-      source: source || "landing_page",
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
-    });
+    // Check if this email already exists in the waitlist so we preserve existing subscribers without duplicating
+    const existingSnap = await db.collection("waitlist")
+      .where("email", "==", cleanedEmail)
+      .limit(1)
+      .get();
 
-    // Send instant email notification to baker
-    try {
-      await sendAdminEmail({
-        subject: `🎉 New Waitlist Signup: ${cleanedEmail}`,
-        html: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 2px solid #2A5A66; border-radius: 14px; background: #FDF6E9; color: #1E414A;">
-            <div style="text-align: center; margin-bottom: 16px;">
-              <span style="font-size: 2.5rem;">🎉</span>
-              <h2 style="color: #2A5A66; margin: 8px 0 4px 0;">New Bagel Club Member!</h2>
-              <p style="font-size: 0.95rem; margin: 0; opacity: 0.85;">Someone just subscribed for drop alerts</p>
-            </div>
-            
-            <div style="background: #ffffff; padding: 16px; border-radius: 10px; border: 1px solid #e5e5e5; text-align: center; margin-bottom: 16px;">
-              <div style="font-size: 1.15rem; font-weight: bold; color: #2A5A66;">
-                📧 ${cleanedEmail}
-              </div>
-              <div style="font-size: 0.85rem; color: #737373; margin-top: 6px;">
-                Source: ${source || "landing_page"} • ${new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })} (Pacific)
-              </div>
-            </div>
+    let docId;
+    let isUpdate = false;
 
-            <div style="text-align: center;">
-              <a href="https://beachnbagels.com/admin.html" style="background: #FDBB4C; color: #1E414A; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-weight: bold; font-size: 0.9rem; display: inline-block;">
-                View Waitlist in Dashboard →
-              </a>
-            </div>
-          </div>
-        `
+    if (!existingSnap.empty) {
+      const existingDoc = existingSnap.docs[0];
+      docId = existingDoc.id;
+      isUpdate = true;
+      await existingDoc.ref.update({
+        firstName: cleanedFirstName,
+        lastName: cleanedLastName,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      console.log(`Waitlist alert sent for ${cleanedEmail}`);
-    } catch (emailErr) {
-      console.warn("Failed to send waitlist alert email:", emailErr);
+    } else {
+      const docRef = await db.collection("waitlist").add({
+        firstName: cleanedFirstName,
+        lastName: cleanedLastName,
+        email: cleanedEmail,
+        source: source || "landing_page",
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      docId = docRef.id;
     }
 
-    return res.status(200).json({ success: true, id: docRef.id });
+    // Send instant email notification to baker for new signups
+    if (!isUpdate) {
+      try {
+        await sendAdminEmail({
+          subject: `🎉 New Waitlist Signup: ${fullName} (${cleanedEmail})`,
+          html: `
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 2px solid #2A5A66; border-radius: 14px; background: #FDF6E9; color: #1E414A;">
+              <div style="text-align: center; margin-bottom: 16px;">
+                <span style="font-size: 2.5rem;">🎉</span>
+                <h2 style="color: #2A5A66; margin: 8px 0 4px 0;">New Bagel Club Member!</h2>
+                <p style="font-size: 0.95rem; margin: 0; opacity: 0.85;">Someone just subscribed for drop alerts</p>
+              </div>
+              
+              <div style="background: #ffffff; padding: 16px; border-radius: 10px; border: 1px solid #e5e5e5; text-align: center; margin-bottom: 16px;">
+                <div style="font-size: 1.2rem; font-weight: bold; color: #1E414A; margin-bottom: 4px;">
+                  👤 ${safeHtml(fullName)}
+                </div>
+                <div style="font-size: 1rem; font-weight: bold; color: #2A5A66;">
+                  📧 ${safeHtml(cleanedEmail)}
+                </div>
+                <div style="font-size: 0.85rem; color: #737373; margin-top: 8px;">
+                  Source: ${safeHtml(source || "landing_page")} • ${new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })} (Pacific)
+                </div>
+              </div>
+
+              <div style="text-align: center;">
+                <a href="https://beachnbagels.com/admin.html" style="background: #FDBB4C; color: #1E414A; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-weight: bold; font-size: 0.9rem; display: inline-block;">
+                  View Waitlist in Dashboard →
+                </a>
+              </div>
+            </div>
+          `
+        });
+        console.log(`Waitlist alert sent for ${fullName} <${cleanedEmail}>`);
+      } catch (emailErr) {
+        console.warn("Failed to send waitlist alert email:", emailErr);
+      }
+    }
+
+    return res.status(200).json({ success: true, id: docId, updated: isUpdate });
   } catch (err) {
     console.error("Failed to add waitlist subscriber:", err);
     return res.status(500).json({ error: err.message || "Failed to join waitlist" });

@@ -809,13 +809,14 @@
                         <table>
                             <thead>
                                 <tr>
+                                    <th>Name</th>
                                     <th>Email Address</th>
                                     <th>Joined At</th>
                                     <th>Source</th>
                                 </tr>
                             </thead>
                             <tbody id="waitlistTableBody">
-                                <tr><td colspan="3" style="text-align: center; opacity: 0.7;">Loading waitlist...</td></tr>
+                                <tr><td colspan="4" style="text-align: center; opacity: 0.7;">Loading waitlist...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -2664,15 +2665,22 @@
                 
                 const tbody = document.getElementById("waitlistTableBody");
                 if (snapshot.empty) {
-                    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; opacity: 0.7;">No subscribers yet.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; opacity: 0.7;">No subscribers yet.</td></tr>`;
                     return;
                 }
+
+                const escapeHtml = (str) => String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
                 tbody.innerHTML = snapshot.docs.map(docSnap => {
                     const data = docSnap.data();
                     if (data.email) waitlistEmails.push(data.email);
+                    const firstName = (data.firstName || "").trim();
+                    const lastName = (data.lastName || "").trim();
+                    const fullName = [firstName, lastName].filter(Boolean).join(" ");
                     const date = data.createdAt ? new Date(data.createdAt.toDate ? data.createdAt.toDate() : data.createdAt).toLocaleString() : "Recent";
                     waitlistData.push({
+                        firstName,
+                        lastName,
                         email: data.email || "",
                         date: date,
                         source: data.source || "Landing Page"
@@ -2680,9 +2688,10 @@
 
                     return `
                         <tr>
-                            <td><strong>${data.email || ""}</strong></td>
-                            <td>${date}</td>
-                            <td><span style="opacity: 0.7;">${data.source || "Landing Page"}</span></td>
+                            <td>${fullName ? `<strong>${escapeHtml(fullName)}</strong>` : `<span style="opacity: 0.45;">—</span>`}</td>
+                            <td>${escapeHtml(data.email || "")}</td>
+                            <td>${escapeHtml(date)}</td>
+                            <td><span style="opacity: 0.7;">${escapeHtml(data.source || "Landing Page")}</span></td>
                         </tr>
                     `;
                 }).join("");
@@ -2699,9 +2708,10 @@
 
         window.exportWaitlistCSV = function() {
             if (waitlistData.length === 0) return alert("No waitlist subscribers to export yet.");
-            let csvContent = "data:text/csv;charset=utf-8,Email,Joined At,Source\n";
+            const clean = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+            let csvContent = "data:text/csv;charset=utf-8,First Name,Last Name,Email,Joined At,Source\n";
             waitlistData.forEach(row => {
-                csvContent += `"${row.email}","${row.date}","${row.source}"\n`;
+                csvContent += `${clean(row.firstName)},${clean(row.lastName)},${clean(row.email)},${clean(row.date)},${clean(row.source)}\n`;
             });
             const encodedUri = encodeURI(csvContent);
             const link = document.createElement("a");
